@@ -8,7 +8,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<Login />} />
         <Route path="/files" element={<FileList />} />
         <Route path="/" element={<AppMain />} />
         {/* เพิ่ม Route อื่นๆ ตามต้องการ */}

@@ -1,65 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
-import Login from "./Login"; // ตรวจสอบเส้นทางว่าถูกต้อง
-import MapComponent from "./MapComponent"; // นำเข้า MapComponent
-
-// Define inline styles for the component
-const styles = {
-  body: {
-    fontFamily: '"TH SarabunPSK", "Sarabun", sans-serif',
-    fontSize: "24px",
-    lineHeight: 1.8,
-    margin: "40px",
-    color: "#000",
-    fontWeight: "900"
-  },
-  h2: { textAlign: "center", fontWeight: "bold" },
-  h3: { textAlign: "center", fontWeight: "bold" },
-  bold: { fontWeight: "900" },
-  indent: { marginLeft: "40px", fontWeight: "900" },
-  input: {
-    fontFamily: '"Sarabun", sans-serif',
-    fontSize: "24px",
-    padding: "2px 6px",
-    margin: "3px 0",
-    border: "none",
-    borderBottom: "1px solid #000",
-    width: "300px",
-    fontWeight: "normal"
-  },
-  textarea: {
-    width: "100%",
-    height: "100px",
-    border: "1px solid #000",
-    fontWeight: "normal",
-    fontSize: "24px"
-  },
-  select: {
-    display: "block",
-    marginBottom: "10px",
-    width: "320px",
-    fontSize: "14px",
-    padding: "4px",
-    fontWeight: "normal"
-  },
-  addButton: {
-    marginTop: "10px",
-    padding: "6px 12px",
-    fontSize: "14px",
-    cursor: "pointer"
-  }
-};
+import Login from "./Login";
+import MapComponent from "./MapComponent";
 
 function App() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [filename, setFilename] = useState(new URLSearchParams(location.search).get("filename"));
+  const [isLoading, setIsLoading] = useState(false);
+  const [notification, setNotification] = useState(null);
 
-  // Get filename from query string and store in state
-  const initialFilename = new URLSearchParams(location.search).get("filename");
-  const [filename, setFilename] = useState(initialFilename);
-
-  // States for all form inputs
+  // States สำหรับฟอร์ม
   const [budgetYear, setBudgetYear] = useState("");
   const [projectName, setProjectName] = useState("");
   const [leaderName, setLeaderName] = useState("");
@@ -70,7 +22,7 @@ function App() {
   const [strategy, setStrategy] = useState("");
   const [projectCode, setProjectCode] = useState("");
   const [lawYear, setLawYear] = useState("");
-  const [selectedMissions, setSelectedMissions] = useState(["", "", ""]); // State for select elements
+  const [selectedMissions, setSelectedMissions] = useState(["", "", ""]);
   const [internalUnits, setInternalUnits] = useState([""]);
   const [externalUnits, setExternalUnits] = useState([""]);
   const [internalUnitCount, setInternalUnitCount] = useState("");
@@ -84,12 +36,11 @@ function App() {
   const [objectives, setObjectives] = useState(["", "", "", ""]);
   const [outputs, setOutputs] = useState(["", "", "", ""]);
   const [outcomes, setOutcomes] = useState(["", "", "", ""]);
-
-  // เพิ่ม state สำหรับ lat/lng
   const [lat, setLat] = useState(32.1582615544072);
   const [lng, setLng] = useState(34.89155037133181);
+  const [totalBudget, setTotalBudget] = useState("");
 
-  // Function for array inputs (internal units)
+  // ฟังก์ชันจัดการ array inputs
   const handleInternalChange = (index, value) => {
     const newUnits = [...internalUnits];
     newUnits[index] = value;
@@ -97,7 +48,6 @@ function App() {
   };
   const addInternalUnit = () => setInternalUnits([...internalUnits, ""]);
 
-  // Function for array inputs (external units)
   const handleExternalChange = (index, value) => {
     const newUnits = [...externalUnits];
     newUnits[index] = value;
@@ -105,7 +55,6 @@ function App() {
   };
   const addExternalUnit = () => setExternalUnits([...externalUnits, ""]);
 
-  // Functions for array inputs (objectives, outputs, outcomes)
   const handleObjectivesChange = (idx, value) => {
     const arr = [...objectives];
     arr[idx] = value;
@@ -122,29 +71,22 @@ function App() {
     setOutcomes(arr);
   };
 
-  // Function for select elements
   const handleMissionChange = (index, value) => {
     const newMissions = [...selectedMissions];
     newMissions[index] = value;
     setSelectedMissions(newMissions);
   };
 
-  // Function for project status checkboxes
   const handleProjectStatus = (e) => {
     const { value, checked } = e.target;
-    setProjectStatus((prev) =>
-      checked ? [...prev, value] : prev.filter((v) => v !== value)
-    );
+    setProjectStatus((prev) => (checked ? [...prev, value] : prev.filter((v) => v !== value)));
   };
 
-  // Function to save or update data
+  // ฟังก์ชันบันทึกหรืออัปเดทข้อมูล
   const handleSaveOrUpdate = async () => {
-    let currentFilename = filename; // Use the filename from state
-    if (!currentFilename) {
-      // Generate filename automatically if not provided (e.g., for new projects)
-      currentFilename = `${projectName || "project"}_${Date.now()}`;
-      setFilename(currentFilename); // Update filename state with the newly generated name
-    }
+    setIsLoading(true);
+    let currentFilename = filename || `${projectName || "project"}_${Date.now()}`;
+    setFilename(currentFilename);
 
     const data = {
       budgetYear,
@@ -157,7 +99,7 @@ function App() {
       strategy,
       projectCode,
       lawYear,
-      selectedMissions, // Include selected missions in data
+      selectedMissions,
       internalUnits,
       externalUnits,
       internalUnitCount,
@@ -171,35 +113,35 @@ function App() {
       objectives,
       outputs,
       outcomes,
-      filename: currentFilename, // Use the generated or existing filename
-      lat, // บันทึกค่า lat
-      lng // บันทึกค่า lng
+      filename: currentFilename,
+      lat,
+      lng,
+      totalBudget,
     };
 
-    // 1. Save to localStorage first
+    // บันทึกใน localStorage
     const files = JSON.parse(localStorage.getItem("files") || "{}");
     files[currentFilename] = JSON.stringify(data);
     localStorage.setItem("files", JSON.stringify(files));
 
-    // 2. Send data to the Database (Backend)
+    // ส่งข้อมูลไปยังเซิร์ฟเวอร์
     try {
       const res = await axios.post("http://localhost:3000/api/projects", data);
+      setIsLoading(false);
       if (res.data.success) {
-        // TODO: Replace alert() with a custom modal or message box for better UX
-        alert("บันทึกข้อมูลลงฐานข้อมูลเรียบร้อยแล้ว");
-        navigate("/files", { replace: true });
+        setNotification({ type: "success", message: "บันทึกข้อมูลสำเร็จ!" });
+        setTimeout(() => navigate("/files", { replace: true }), 2000);
       } else {
-        // TODO: Replace alert() with a custom modal or message box for better UX
-        alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+        setNotification({ type: "error", message: "เกิดข้อผิดพลาดในการบันทึกข้อมูล" });
       }
     } catch (err) {
-      console.error("Error connecting to server or saving data:", err);
-      // TODO: Replace alert() with a custom modal or message box for better UX
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์");
+      setIsLoading(false);
+      setNotification({ type: "error", message: "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้" });
+      console.error("Error:", err);
     }
   };
 
-  // Function to clear all form states (for new project creation)
+  // ล้างฟอร์ม
   const clearForm = () => {
     setBudgetYear("");
     setProjectName("");
@@ -225,16 +167,16 @@ function App() {
     setObjectives(["", "", "", ""]);
     setOutputs(["", "", "", ""]);
     setOutcomes(["", "", "", ""]);
-    setLat(32.1582615544072); // Reset lat to default
-    setLng(34.89155037133181); // Reset lng to default
+    setLat(32.1582615544072);
+    setLng(34.89155037133181);
+    setTotalBudget("");
   };
 
-  // Load existing data if filename is present, or clear form for new entry
+  // โหลดข้อมูลเมื่อมี filename
   useEffect(() => {
-    // Update filename state if location.search (URL query parameters) changes
     const newFilenameFromUrl = new URLSearchParams(location.search).get("filename");
     if (newFilenameFromUrl !== filename) {
-        setFilename(newFilenameFromUrl);
+      setFilename(newFilenameFromUrl);
     }
 
     if (filename) {
@@ -253,7 +195,7 @@ function App() {
           setStrategy(data.strategy || "");
           setProjectCode(data.projectCode || "");
           setLawYear(data.lawYear || "");
-          setSelectedMissions(data.selectedMissions || ["", "", ""]); // Load select values
+          setSelectedMissions(data.selectedMissions || ["", "", ""]);
           setInternalUnits(data.internalUnits || [""]);
           setExternalUnits(data.externalUnits || [""]);
           setInternalUnitCount(data.internalUnitCount || "");
@@ -267,55 +209,65 @@ function App() {
           setObjectives(data.objectives || ["", "", "", ""]);
           setOutputs(data.outputs || ["", "", "", ""]);
           setOutcomes(data.outcomes || ["", "", "", ""]);
-          setLat(data.lat || 32.1582615544072); // Load lat
-          setLng(data.lng || 34.89155037133181); // Load lng
+          setLat(data.lat || 32.1582615544072);
+          setLng(data.lng || 34.89155037133181);
+          setTotalBudget(data.totalBudget || "");
         } catch (e) {
-          console.error("Error parsing file data from localStorage:", e);
-          // If there's a parsing error, clear the form
+          console.error("Error parsing file data:", e);
           clearForm();
         }
       } else {
-        // If file not found in localStorage, clear the form
         clearForm();
       }
     } else {
-      // If no filename in URL (new entry), clear the form
       clearForm();
     }
-  }, [filename, location.search]); // Re-run effect when filename or URL query changes
+  }, [filename, location.search]);
 
-  // Check login status
+  // ตรวจสอบสถานะการล็อกอิน
   const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
   const userType = localStorage.getItem("userType");
-
-  // If not logged in and not a guest, redirect to Login component
   if (!isLoggedIn && userType !== "guest") {
     return <Login />;
   }
 
-  // Get logged-in user's name
-  const loginUser = localStorage.getItem("loginUser");
+  const loginUser = localStorage.getItem("loginUser") || "ผู้ใช้ไม่ระบุ";
 
   return (
-    <div style={styles.body}>
-      {/* Logout button and user info */}
-      <div style={{
-        position: "fixed",
-        top: 20,
-        right: 30,
-        zIndex: 999,
-        display: "flex",
-        alignItems: "center",
-        gap: 12
-      }}>
-        <span style={{
-          background: "#1976d2",
-          color: "#fff",
-          padding: "6px 16px",
-          borderRadius: "8px",
-          fontSize: 16,
-          fontWeight: "bold"
-        }}>
+    <div
+      style={{
+        padding: "32px 16px",
+        maxWidth: "1000px", // เพิ่ม maxWidth เพื่อรองรับตัวอักษรใหญ่
+        margin: "0 auto",
+        fontFamily: '"Roboto", "TH SarabunPSK", sans-serif',
+        background: "linear-gradient(135deg, #e3f0fc 0%, #f8fafc 100%)",
+        minHeight: "100vh",
+      }}
+    >
+      {/* Notification */}
+      {notification && (
+        <div
+          style={{
+            position: "fixed",
+            top: "20px",
+            right: "20px",
+            padding: "16px 32px",
+            borderRadius: "8px",
+            background: notification.type === "success" ? "#4caf50" : "#e53935",
+            color: "#fff",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+            zIndex: 1000,
+            animation: "fadeIn 0.3s ease-in",
+            fontSize: "18px", // เพิ่มขนาดตัวอักษร
+          }}
+        >
+          {notification.message}
+        </div>
+      )}
+
+      {/* User Info and Logout */}
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "16px", marginBottom: "32px" }}>
+        <span style={{ ...styles.userInfo, background: "#1976d2", color: "#fff" }}>
           👤 {loginUser} {userType === "guest" && "(ผู้เข้าใช้ทั่วไป)"}
         </span>
         <button
@@ -323,543 +275,535 @@ function App() {
             localStorage.removeItem("isLoggedIn");
             localStorage.removeItem("loginUser");
             localStorage.removeItem("userType");
-            // Use navigate to change page instead of full reload
-            navigate("/login"); // Go to login page or home page
+            navigate("/login");
           }}
-          style={{
-            background: "#f44336",
-            color: "#fff",
-            border: "none",
-            borderRadius: "8px",
-            padding: "8px 18px",
-            fontSize: 16,
-            cursor: "pointer"
-          }}
+          style={styles.logoutButton}
+          aria-label="ออกจากระบบ"
         >
-          ออกจากระบบ
+          🚪 ออกจากระบบ
         </button>
       </div>
 
-      {/* Button to navigate to file list page */}
+      {/* Navigation Button */}
       <button
-        onClick={() => {
-          if (userType === "guest") {
-            // Guests should be redirected to login if they try to access files directly
-            navigate("/login"); 
-            return;
-          }
-          navigate("/files");
-        }}
-        style={{
-          marginBottom: 16,
-          background: "#1976d2",
-          color: "#fff",
-          border: "none",
-          borderRadius: "8px",
-          padding: "8px 18px",
-          fontSize: 18,
-          cursor: "pointer"
-        }}
+        onClick={() => navigate(userType === "guest" ? "/login" : "/files")}
+        style={styles.navButton}
+        aria-label="ไปหน้ารายชื่อไฟล์"
       >
-        ไปหน้ารายชื่อไฟล์
+        ← ไปหน้ารายชื่อไฟล์
       </button>
-      <h2 style={styles.h2}>แบบฟอร์มการจัดทำข้อเสนอโครงการ (โครงการหลัก)</h2>
 
-      <h3 style={styles.h3}>
+      {/* Form Title */}
+      <h2 style={{ ...styles.h2, fontSize: "clamp(28px, 5vw, 32px)", color: "#1976d2" }}>
+        แบบฟอร์มการจัดทำข้อเสนอโครงการ (โครงการหลัก)
+      </h2>
+      <h3 style={{ ...styles.h3, fontSize: "clamp(20px, 4vw, 24px)", color: "#1976d2" }}>
         แผนงานพื้นฐาน : โครงการยุทธศาสตร์มหาวิทยาลัยราชภัฏ<br />
         เพื่อการพัฒนาท้องถิ่น มหาวิทยาลัยราชภัฏเลย ประจำปีงบประมาณ&nbsp;
         <input
           type="text"
           placeholder="พ.ศ."
-          style={{ ...styles.input, width: "80px", display: "inline-block" }}
+          style={{ ...styles.input, width: "100px", display: "inline-block" }}
           value={budgetYear}
-          onChange={e => setBudgetYear(e.target.value)}
+          onChange={(e) => setBudgetYear(e.target.value)}
+          aria-label="ปีงบประมาณ"
         />
       </h3>
-      <hr />
+      <hr style={{ border: "1px solid #ccc", margin: "24px 0" }} />
 
-      <p>
-        <span style={styles.bold}>1. ชื่อโครงการ :</span>
-        <input
-          type="text"
-          placeholder="ระบุชื่อโครงการ"
-          style={styles.input}
+      {/* Section 1: ข้อมูลโครงการ */}
+      <Section title="1. ข้อมูลโครงการ">
+        <InputField
+          label="ชื่อโครงการ"
           value={projectName}
-          onChange={e => setProjectName(e.target.value)}
+          onChange={setProjectName}
+          placeholder="ระบุชื่อโครงการ"
         />
-      </p>
-
-      <div style={styles.indent}>
-        หัวหน้าโครงการ ชื่อ-นามสกุล{" "}
-        <input
-          type="text"
-          placeholder="ชื่อ-นามสกุล"
-          style={styles.input}
-          value={leaderName}
-          onChange={e => setLeaderName(e.target.value)}
-        />{" "}
-        ตำแหน่ง{" "}
-        <input
-          type="text"
-          placeholder="ตำแหน่ง"
-          style={styles.input}
-          value={leaderPosition}
-          onChange={e => setLeaderPosition(e.target.value)}
-        />
-        <br />
-        คณะ/สำนัก/ศูนย์/สถาบัน{" "}
-        <input
-          type="text"
-          placeholder="ชื่อหน่วยงาน"
-          style={styles.input}
-          value={department}
-          onChange={e => setDepartment(e.target.value)}
-        />
-        <br />
-        โทรศัพท์{" "}
-        <input
-          type="text"
-          placeholder="เบอร์โทรศัพท์"
-          style={styles.input}
-          value={phone}
-          onChange={e => setPhone(e.target.value)}
-        />{" "}
-        E-mail :{" "}
-        <input
-          type="email"
-          placeholder="example@email.com"
-          style={styles.input}
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-        />
-        <br />
-        ยุทธศาสตร์ที่{" "}
-        <input
-          type="text"
-          placeholder="เช่น 1. การพัฒนาท้องถิ่น"
-          style={styles.input}
-          value={strategy}
-          onChange={e => setStrategy(e.target.value)}
-        />
-      </div>
-
-      <p>
-        <span style={styles.bold}>หมายเลขโครงการ</span>{" "}
-        <input
-          type="text"
-          placeholder="กรอกหมายเลขโครงการ"
-          style={styles.input}
+        <div style={styles.indent}>
+          <InputField
+            label="หัวหน้าโครงการ ชื่อ-นามสกุล"
+            value={leaderName}
+            onChange={setLeaderName}
+            placeholder="ชื่อ-นามสกุล"
+            inline
+          />
+          <InputField
+            label="ตำแหน่ง"
+            value={leaderPosition}
+            onChange={setLeaderPosition}
+            placeholder="ตำแหน่ง"
+            inline
+          />
+          <InputField
+            label="คณะ/สำนัก/ศูนย์/สถาบัน"
+            value={department}
+            onChange={setDepartment}
+            placeholder="ชื่อหน่วยงาน"
+          />
+          <InputField
+            label="โทรศัพท์"
+            value={phone}
+            onChange={setPhone}
+            placeholder="เบอร์โทรศัพท์"
+            inline
+          />
+          <InputField
+            label="E-mail"
+            type="email"
+            value={email}
+            onChange={setEmail}
+            placeholder="example@email.com"
+            inline
+          />
+          <InputField
+            label="ยุทธศาสตร์ที่"
+            value={strategy}
+            onChange={setStrategy}
+            placeholder="เช่น 1. การพัฒนาท้องถิ่น"
+          />
+        </div>
+        <InputField
+          label="หมายเลขโครงการ"
           value={projectCode}
-          onChange={e => setProjectCode(e.target.value)}
+          onChange={setProjectCode}
+          placeholder="กรอกหมายเลขโครงการ"
         />
-      </p>
+      </Section>
 
-      <p>
-        ความเชื่อมโยงพันธกิจตามพระราชบัญญัติมหาวิทยาลัยราชภัฏ พ.ศ.
-        <input
-          type="text"
-          placeholder=""
-          style={{ ...styles.input, width: "60px" }}
-          value={lawYear}
-          onChange={e => setLawYear(e.target.value)}
-        />{" "}
-        มาตรา 7 ในการดำเนินงานเพื่อให้<br />
-        บรรลุวัตถุประสงค์ตามมาตรา 7 ให้กำหนดกิจกรรม/กระบวนการของมหาวิทยาลัย ดังต่อไปนี้
-      </p>
-
-      <p style={styles.indent}>
-        (เลือกตามสอดคล้องกับมาตรา 8 ได้มากกว่า 1 รายการ)
-      </p>
-
-      {[...Array(3)].map((_, i) => (
-        <select
-          key={i}
-          style={{ ...styles.select, marginLeft: "40px" }}
-          value={selectedMissions[i]} // Bind value to state
-          onChange={e => handleMissionChange(i, e.target.value)} // Handle changes
-        >
-          <option value="">-- กรุณาเลือกรายการที่เกี่ยวข้องกับโครงการ --</option>
-          <option value="1">ข้อ 1 ความเป็นเลิศทางวิชาการ</option>
-          <option value="2">ข้อ 2 ผลิตบัณฑิต</option>
-          <option value="3">ข้อ 3 วัฒนธรรมท้องถิ่น</option>
-          <option value="4">ข้อ 4 สร้างความเข้มแข็งของผู้ป่าชุมชน</option>
-          <option value="5">ข้อ 5 ผลิตและพัฒนาครู</option>
-          <option value="6">ข้อ 6 ประสานความร่วมมือระหว่างชุมชน/ อปท./องค์กรอื่น</option>
-          <option value="7">ข้อ 7 พัฒนาเทคโนโลยีที่เหมาะสมกับท้องถิ่น</option>
-          <option value="8">ข้อ 8 ศึกษา วิจัย สืบสาน โครงการพระราชดำาริ</option>
-        </select>
-      ))}
-
-      <p>
-        <span style={styles.bold}>
-          2. หน่วยงานที่รับผิดชอบ และร่วมบูรณาการ
-        </span>
-      </p>
-
-      <div style={styles.indent}>
-        <p>
-          <span style={styles.bold}>
-            2.1 หน่วยงานร่วมบูรณาการภายในมหาวิทยาลัยราชภัฏเลย จำนวน{" "}
-          </span>
+      {/* Section: ความเชื่อมโยงพันธกิจ */}
+      <Section title="ความเชื่อมโยงพันธกิจตามพระราชบัญญัติมหาวิทยาลัยราชภัฏ">
+        <p style={{ fontSize: "18px" }}>
+          พ.ศ.{" "}
           <input
             type="text"
             placeholder=""
-            style={styles.input}
-            value={internalUnitCount}
-            onChange={e => setInternalUnitCount(e.target.value)}
-          />
-          หน่วยงาน
+            style={{ ...styles.input, width: "80px", display: "inline-block" }}
+            value={lawYear}
+            onChange={(e) => setLawYear(e.target.value)}
+            aria-label="ปี พ.ร.บ."
+          />{" "}
+          มาตรา 7 ในการดำเนินงานเพื่อให้บรรลุวัตถุประสงค์ตามมาตรา 7
         </p>
+        <p style={{ ...styles.indent, fontSize: "18px" }}>เลือกตามสอดคล้องกับมาตรา 8 ได้มากกว่า 1 รายการ</p>
+        {[...Array(3)].map((_, i) => (
+          <select
+            key={i}
+            style={{ ...styles.select, marginLeft: "40px" }}
+            value={selectedMissions[i]}
+            onChange={(e) => handleMissionChange(i, e.target.value)}
+            aria-label={`เลือกพันธกิจที่ ${i + 1}`}
+          >
+            <option value="">-- กรุณาเลือกรายการที่เกี่ยวข้องกับโครงการ --</option>
+            <option value="1">ข้อ 1 ความเป็นเลิศทางวิชาการ</option>
+            <option value="2">ข้อ 2 ผลิตบัณฑิต</option>
+            <option value="3">ข้อ 3 วัฒนธรรมท้องถิ่น</option>
+            <option value="4">ข้อ 4 สร้างความเข้มแข็งของผู้ป่าชุมชน</option>
+            <option value="5">ข้อ 5 ผลิตและพัฒนาครู</option>
+            <option value="6">ข้อ 6 ประสานความร่วมมือระหว่างชุมชน/ อปท./องค์กรอื่น</option>
+            <option value="7">ข้อ 7 พัฒนาเทคโนโลยีที่เหมาะสมกับท้องถิ่น</option>
+            <option value="8">ข้อ 8 ศึกษา วิจัย สืบสาน โครงการพระราชดำาริ</option>
+          </select>
+        ))}
+      </Section>
 
-        <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
-          {internalUnits.map((unit, i) => (
-            <li key={i}>
-              <input
-                type="text"
-                placeholder={`หน่วยงานภายใน ${i + 1}`}
-                style={styles.input}
-                value={unit}
-                onChange={e => handleInternalChange(i, e.target.value)}
-              />
-            </li>
-          ))}
-        </ol>
-        <button onClick={addInternalUnit} style={styles.addButton}>
-          + เพิ่มหน่วยงานภายใน
-        </button>
+      {/* Section 2: หน่วยงานที่รับผิดชอบ */}
+      <Section title="2. หน่วยงานที่รับผิดชอบ และร่วมบูรณาการ">
+        <div style={styles.indent}>
+          <p style={{ fontSize: "18px" }}>
+            <span style={styles.bold}>2.1 หน่วยงานร่วมบูรณาการภายในมหาวิทยาลัยราชภัฏเลย จำนวน </span>
+            <input
+              type="text"
+              style={{ ...styles.input, width: "100px", display: "inline-block" }}
+              value={internalUnitCount}
+              onChange={(e) => setInternalUnitCount(e.target.value)}
+              aria-label="จำนวนหน่วยงานภายใน"
+            /> หน่วยงาน
+          </p>
+          <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
+            {internalUnits.map((unit, i) => (
+              <li key={i} style={{ fontSize: "18px" }}>
+                <input
+                  type="text"
+                  placeholder={`หน่วยงานภายใน ${i + 1}`}
+                  style={styles.input}
+                  value={unit}
+                  onChange={(e) => handleInternalChange(i, e.target.value)}
+                  aria-label={`หน่วยงานภายใน ${i + 1}`}
+                />
+              </li>
+            ))}
+          </ol>
+          <button onClick={addInternalUnit} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายใน">
+            + เพิ่มหน่วยงานภายใน
+          </button>
+          <p style={{ fontSize: "18px" }}>
+            <span style={styles.bold}>2.2 หน่วยงานร่วมบูรณาการภายนอกมหาวิทยาลัยราชภัฏเลย จำนวน </span>
+            <input
+              type="text"
+              style={{ ...styles.input, width: "100px", display: "inline-block" }}
+              value={externalUnitCount}
+              onChange={(e) => setExternalUnitCount(e.target.value)}
+              aria-label="จำนวนหน่วยงานภายนอก"
+            /> หน่วยงาน
+          </p>
+          <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
+            {externalUnits.map((unit, i) => (
+              <li key={i} style={{ fontSize: "18px" }}>
+                <input
+                  type="text"
+                  placeholder={`หน่วยงานภายนอก ${i + 1}`}
+                  style={styles.input}
+                  value={unit}
+                  onChange={(e) => handleExternalChange(i, e.target.value)}
+                  aria-label={`หน่วยงานภายนอก ${i + 1}`}
+                />
+              </li>
+            ))}
+          </ol>
+          <button onClick={addExternalUnit} style={styles.addButton} aria-label="เพิ่มหน่วยงานภายนอก">
+            + เพิ่มหน่วยงานภายนอก
+          </button>
+        </div>
+      </Section>
 
-        <p>
-          <span style={styles.bold}>
-            2.2 หน่วยงานร่วมบูรณาการภายนอกมหาวิทยาลัยราชภัฏเลย จำนวน{" "}
-          </span>
-          <input
-            type="text"
-            placeholder=""
-            style={styles.input}
-            value={externalUnitCount}
-            onChange={e => setExternalUnitCount(e.target.value)}
-          />
-          หน่วยงาน
-        </p>
-
-        <ol style={{ ...styles.indent, listStyleType: "decimal" }}>
-          {externalUnits.map((unit, i) => (
-            <li key={i}>
-              <input
-                type="text"
-                placeholder={`หน่วยงานภายนอก ${i + 1}`}
-                style={styles.input}
-                value={unit}
-                onChange={e => handleExternalChange(i, e.target.value)}
-              />
-            </li>
-          ))}
-        </ol>
-        <button onClick={addExternalUnit} style={styles.addButton}>
-          + เพิ่มหน่วยงานภายนอก
-        </button>
-      </div>
-
-      {/* 4. เป้าหมาย */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>4. เป้าหมาย</h2>
+      {/* Section 4: เป้าหมาย */}
+      <Section title="4. เป้าหมาย">
         <textarea
-          style={{
-            width: "100%",
-            marginTop: "8px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            padding: "8px",
-            fontSize: "14px"
-          }}
+          style={styles.textarea}
           rows={4}
           placeholder="ระบุเป้าหมายของโครงการ..."
           value={goal}
-          onChange={e => setGoal(e.target.value)}
+          onChange={(e) => setGoal(e.target.value)}
+          aria-label="เป้าหมายของโครงการ"
         ></textarea>
-      </div>
+      </Section>
 
-      <p>
-        <span style={styles.bold}>5. พื้นที่เป้าหมาย /</span>{" "}
-        <input
-          type="text"
-          placeholder="ระบุพื้นที่ดำเนินโครงการ"
-          style={styles.input}
+      {/* Section 5: พื้นที่เป้าหมาย */}
+      <Section title="5. พื้นที่เป้าหมาย">
+        <InputField
           value={targetArea}
-          onChange={e => setTargetArea(e.target.value)}
+          onChange={setTargetArea}
+          placeholder="ระบุพื้นที่ดำเนินโครงการ"
         />
-      </p>
+      </Section>
 
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>6. ตัวชี้วัด</h2>
-        <h2 style={{ fontWeight: "bold" }}>- เชิงปริมาณ</h2>
+      {/* Section 6: ตัวชี้วัด */}
+      <Section title="6. ตัวชี้วัด">
+        <h3 style={{ ...styles.h3, fontSize: "clamp(20px, 4vw, 24px)" }}>เชิงปริมาณ</h3>
         <textarea
-          style={{
-            width: "100%",
-            marginTop: "8px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            padding: "8px",
-            fontSize: "14px"
-          }}
+          style={styles.textarea}
           rows={4}
           placeholder="ระบุตัวชี้วัดเชิงปริมาณ..."
           value={indicatorQuant}
-          onChange={e => setIndicatorQuant(e.target.value)}
+          onChange={(e) => setIndicatorQuant(e.target.value)}
+          aria-label="ตัวชี้วัดเชิงปริมาณ"
         ></textarea>
-        <h2 style={{ fontWeight: "bold" }}>- เชิงคุณภาพ</h2>
+        <h3 style={{ ...styles.h3, fontSize: "clamp(20px, 4vw, 24px)" }}>เชิงคุณภาพ</h3>
         <textarea
-          style={{
-            width: "100%",
-            marginTop: "8px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            padding: "8px",
-            fontSize: "14px"
-          }}
+          style={styles.textarea}
           rows={4}
           placeholder="ระบุตัวชี้วัดเชิงคุณภาพ..."
           value={indicatorQual}
-          onChange={e => setIndicatorQual(e.target.value)}
+          onChange={(e) => setIndicatorQual(e.target.value)}
+          aria-label="ตัวชี้วัดเชิงคุณภาพ"
         ></textarea>
-      </div>
+      </Section>
 
-      {/* 7. สถานภาพโครงการ */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>7. สถานภาพโครงการ</h2>
-        <div style={{ marginTop: "8px" }}>
-          <label style={{ display: "flex", alignItems: "center", marginBottom: "8px" }}>
+      {/* Section 7: สถานภาพโครงการ */}
+      <Section title="7. สถานภาพโครงการ">
+        <div style={{ marginTop: "12px" }}>
+          <label style={styles.checkboxLabel}>
             <input
               type="checkbox"
               name="projectStatus"
               value="งานยุทธศาสตร์"
-              style={{ marginRight: "8px" }}
               checked={projectStatus.includes("งานยุทธศาสตร์")}
               onChange={handleProjectStatus}
+              style={{ marginRight: "12px", transform: "scale(1.2)" }}
             />
-            <span>งานยุทธศาสตร์</span>
+            งานยุทธศาสตร์
           </label>
-          <label style={{ display: "flex", alignItems: "center" }}>
+          <label style={styles.checkboxLabel}>
             <input
               type="checkbox"
               name="projectStatus"
               value="งานพื้นฐาน/งานประจำ/งานตามภารกิจ"
-              style={{ marginRight: "8px" }}
               checked={projectStatus.includes("งานพื้นฐาน/งานประจำ/งานตามภารกิจ")}
               onChange={handleProjectStatus}
+              style={{ marginRight: "12px", transform: "scale(1.2)" }}
             />
-            <span>งานพื้นฐาน/งานประจำ/งานตามภารกิจ</span>
+            งานพื้นฐาน/งานประจำ/งานตามภารกิจ
           </label>
         </div>
-      </div>
+      </Section>
 
-      {/* 8. ความสำคัญของโครงการ/หลักการและเหตุผล */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>8. ความสำคัญของโครงการ/หลักการและเหตุผล</h2>
+      {/* Section 8: ความสำคัญของโครงการ */}
+      <Section title="8. ความสำคัญของโครงการ/หลักการและเหตุผล">
         <textarea
-          style={{
-            width: "100%",
-            marginTop: "8px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-            padding: "8px",
-            fontSize: "14px"
-          }}
+          style={styles.textarea}
           rows={4}
           placeholder="ความสำคัญของโครงการ/หลักการและเหตุผล..."
           value={importance}
-          onChange={e => setImportance(e.target.value)}
+          onChange={(e) => setImportance(e.target.value)}
+          aria-label="ความสำคัญของโครงการ"
         ></textarea>
-      </div>
+      </Section>
 
-      {/* 9. วัตถุประสงค์ของโครงการ */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>9. วัตถุประสงค์ของโครงการ</h2>
-        <ol>
+      {/* Section 9: วัตถุประสงค์ของโครงการ */}
+      <Section title="9. วัตถุประสงค์ของโครงการ">
+        <ol style={{ fontSize: "18px" }}>
           {objectives.map((obj, idx) => (
             <li key={idx}>
-              <input
-                type="text"
+              <InputField
                 placeholder={`9.${idx + 1} _______________________________`}
-                style={styles.input}
                 value={obj}
-                onChange={e => handleObjectivesChange(idx, e.target.value)}
+                onChange={(value) => handleObjectivesChange(idx, value)}
+                aria-label={`วัตถุประสงค์ที่ ${idx + 1}`}
               />
             </li>
           ))}
         </ol>
-      </div>
+      </Section>
 
-      {/* 10. ผลผลิตโครงการ (Output) */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>10. ผลผลิตโครงการ (Output) </h2>
-        <ol>
+      {/* Section 10: ผลผลิตโครงการ */}
+      <Section title="10. ผลผลิตโครงการ (Output)">
+        <ol style={{ fontSize: "18px" }}>
           {outputs.map((out, idx) => (
             <li key={idx}>
-              <input
-                type="text"
+              <InputField
                 placeholder={`10.${idx + 1} _______________________________`}
-                style={styles.input}
                 value={out}
-                onChange={e => handleOutputsChange(idx, e.target.value)}
+                onChange={(value) => handleOutputsChange(idx, value)}
+                aria-label={`ผลผลิตที่ ${idx + 1}`}
               />
             </li>
           ))}
         </ol>
-      </div>
+      </Section>
 
-      {/* 11. ผลลัพธ์โครงการ (Outcome) */}
-      <div
-        style={{
-          fontSize: "14px",
-          lineHeight: "1.5",
-          marginTop: "24px",
-          border: "1px solid #ccc",
-          borderRadius: "8px",
-          padding: "16px"
-        }}
-      >
-        <h2 style={{ fontWeight: "bold" }}>11. ผลลัพธ์โครงการ (Outcome)</h2>
-        <ol>
+      {/* Section 11: ผลลัพธ์โครงการ */}
+      <Section title="11. ผลลัพธ์โครงการ (Outcome)">
+        <ol style={{ fontSize: "18px" }}>
           {outcomes.map((out, idx) => (
             <li key={idx}>
-              <input
-                type="text"
+              <InputField
                 placeholder={`11.${idx + 1} _______________________________`}
-                style={styles.input}
                 value={out}
-                onChange={e => handleOutcomesChange(idx, e.target.value)}
+                onChange={(value) => handleOutcomesChange(idx, value)}
+                aria-label={`ผลลัพธ์ที่ ${idx + 1}`}
               />
             </li>
           ))}
         </ol>
-      </div>
+      </Section>
 
-      {/* แสดงแผนที่ Google Map ข้างล่างสุด */}
-      <div style={{ margin: "40px 0" }}>
-        <MapComponent lat={lat} setLat={setLat} lng={lng} setLng={setLng} />
-      </div>
+      {/* Section 12: งบประมาณรวม */}
+      <Section title="12. งบประมาณรวมทั้งโครงการ">
+        <InputField
+          type="number"
+          min="0"
+          step="1"
+          placeholder="กรอกงบประมาณ (ตัวเลขเท่านั้น)"
+          value={totalBudget}
+          onChange={(value) => setTotalBudget(value.replace(/\D/g, ""))}
+          aria-label="งบประมาณรวม"
+        />
+      </Section>
 
-      {/* Edit Data button (only for admin) */}
-      {userType === "admin" && (
-        <button
-          onClick={() => {
-            handleSaveOrUpdate();
-          }}
-          style={{
-            position: "fixed",
-            left: "30px",
-            bottom: "10px",
-            background: "#ffb300",
-            color: "#000",
-            border: "none",
-            borderRadius: "14px",
-            padding: "6px 16px",
-            fontSize: "18px",
-            fontWeight: "bold",
-            boxShadow: "0 2px 8px rgba(255,179,0,0.2)",
-            cursor: "pointer",
-            zIndex: 1000
-          }}
-        >
-          แก้ไขข้อมูล
-        </button>
-      )}
+      {/* Map Section */}
+      <Section title="พื้นที่ดำเนินโครงการ">
+        <div style={{ maxWidth: "600px", margin: "0 auto" }}>
+          <MapComponent lat={lat} setLat={setLat} lng={lng} setLng={setLng} />
+        </div>
+      </Section>
 
+      {/* Save Button */}
       <SaveButton
         onSave={handleSaveOrUpdate}
         label={filename ? "อัปเดท" : "บันทึก"}
+        isLoading={isLoading}
       />
+
+      {/* CSS Keyframes */}
+      <style>
+        {`
+          @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+        `}
+      </style>
     </div>
   );
 }
 
-// Save/Update Button component
-function SaveButton({ onSave, label = "บันทึก" }) {
-  useEffect(() => {
-    // This resize event listener seems unrelated to the button directly.
-    // If it's not used, it can be safely removed.
-    const handleResize = () => {}; 
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []); // Empty dependency array means it runs once on mount/unmount
-  
-  return (
-    <button
+// คอมโพเนนต์ Section
+const Section = ({ title, children }) => (
+  <div
+    style={{
+      marginTop: "32px",
+      padding: "24px",
+      border: "1px solid #ccc",
+      borderRadius: "8px",
+      background: "#fff",
+      boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+      animation: "fadeIn 0.5s ease-in",
+    }}
+  >
+    <h2 style={{ fontWeight: "bold", fontSize: "clamp(20px, 4vw, 24px)", color: "#1976d2" }}>{title}</h2>
+    {children}
+  </div>
+);
+
+// คอมโพเนนต์ InputField
+const InputField = ({ label, value, onChange, placeholder, type = "text", inline = false, ariaLabel }) => (
+  <div style={{ marginBottom: inline ? "12px" : "24px", display: inline ? "inline-block" : "block" }}>
+    {label && <span style={{ ...styles.bold, fontSize: "18px" }}>{label} </span>}
+    <input
+      type={type}
+      placeholder={placeholder}
       style={{
-        position: "fixed",
-        right: "30px",
-        bottom: "10px",
-        background: "#2196f3",
-        color: "#fff",
-        border: "none",
-        borderRadius: "14px",
-        padding: "6px 16px",
-        fontSize: "18px",
-        fontWeight: "bold",
-        boxShadow: "0 2px 8px rgba(33,150,243,0.2)",
-        cursor: "pointer",
-        zIndex: 1000
+        ...styles.input,
+        marginLeft: inline ? "12px" : "0",
+        transition: "border-color 0.2s, box-shadow 0.2s",
+        ":focus": { borderColor: "#1976d2", boxShadow: "0 0 5px rgba(25,118,210,0.3)" },
       }}
-      onClick={onSave}
-    >
-      💾 {label}
-    </button>
-  );
-}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={ariaLabel || label}
+    />
+  </div>
+);
+
+// คอมโพเนนต์ SaveButton
+const SaveButton = ({ onSave, label, isLoading }) => (
+  <button
+    style={{
+      ...styles.saveButton,
+      background: isLoading ? "#ccc" : "#2196f3",
+      cursor: isLoading ? "not-allowed" : "pointer",
+    }}
+    onClick={onSave}
+    disabled={isLoading}
+    aria-label={label}
+  >
+    {isLoading ? "กำลังบันทึก..." : `💾 ${label}`}
+  </button>
+);
+
+// สไตล์
+const styles = {
+  body: {
+    fontFamily: '"Roboto", "TH SarabunPSK", sans-serif',
+    fontSize: "clamp(18px, 2.5vw, 20px)", // เพิ่มขนาดตัวอักษร
+    lineHeight: 1.8,
+    color: "#333",
+  },
+  h2: { textAlign: "center", fontWeight: "bold" },
+  h3: { textAlign: "center", fontWeight: "bold", marginBottom: "12px" },
+  bold: { fontWeight: "bold", color: "#1976d2" },
+  indent: { marginLeft: "24px" },
+  input: {
+    fontFamily: '"Roboto", "TH SarabunPSK", sans-serif',
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    padding: "10px",
+    margin: "6px 0",
+    border: "1px solid #ccc",
+    borderRadius: "4px",
+    width: "100%",
+    maxWidth: "350px", // ปรับให้กว้างขึ้นเล็กน้อย
+    outline: "none",
+    transition: "border-color 0.2s",
+  },
+  textarea: {
+    width: "100%",
+    maxWidth: "650px", // ปรับให้กว้างขึ้น
+    height: "120px", // เพิ่มความสูง
+    border: "1px solid #ccc",
+    borderRadius: "4px",
+    padding: "10px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    fontFamily: '"Roboto", "TH SarabunPSK", sans-serif',
+    outline: "none",
+    transition: "border-color 0.2s",
+    ":focus": { borderColor: "#1976d2", boxShadow: "0 0 5px rgba(25,118,210,0.3)" },
+  },
+  select: {
+    display: "block",
+    marginBottom: "16px",
+    width: "100%",
+    maxWidth: "350px", // ปรับให้กว้างขึ้น
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    padding: "10px",
+    border: "1px solid #ccc",
+    borderRadius: "4px",
+    outline: "none",
+    transition: "border-color 0.2s",
+    ":focus": { borderColor: "#1976d2", boxShadow: "0 0 5px rgba(25,118,210,0.3)" },
+  },
+  addButton: {
+    marginTop: "12px",
+    padding: "8px 16px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    background: "#4caf50",
+    color: "#fff",
+    border: "none",
+    borderRadius: "4px",
+    cursor: "pointer",
+    transition: "background 0.2s, transform 0.2s",
+    ":hover": { background: "#43a047", transform: "scale(1.05)" },
+  },
+  userInfo: {
+    padding: "8px 20px",
+    borderRadius: "8px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    fontWeight: "bold",
+  },
+  logoutButton: {
+    background: "#e53935",
+    color: "#fff",
+    border: "none",
+    borderRadius: "8px",
+    padding: "10px 20px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    cursor: "pointer",
+    transition: "background 0.2s, transform 0.2s",
+    ":hover": { background: "#d32f2f", transform: "scale(1.05)" },
+  },
+  navButton: {
+    marginBottom: "32px",
+    background: "#1976d2",
+    color: "#fff",
+    border: "none",
+    borderRadius: "8px",
+    padding: "10px 20px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    cursor: "pointer",
+    transition: "background 0.2s, transform 0.2s",
+    ":hover": { background: "#1565c0", transform: "scale(1.05)" },
+  },
+  saveButton: {
+    position: "fixed",
+    right: "20px",
+    bottom: "20px",
+    background: "#2196f3",
+    color: "#fff",
+    border: "none",
+    borderRadius: "14px",
+    padding: "12px 28px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+    fontWeight: "bold",
+    boxShadow: "0 2px 8px rgba(33,150,243,0.2)",
+    zIndex: 1000,
+    transition: "background 0.2s, transform 0.2s",
+    ":hover": { background: "#1976d2", transform: "scale(1.05)" },
+  },
+  checkboxLabel: {
+    display: "flex",
+    alignItems: "center",
+    marginBottom: "12px",
+    fontSize: "18px", // เพิ่มขนาดตัวอักษร
+  },
+};
 
 export default App;

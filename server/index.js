@@ -1,21 +1,41 @@
-const express = require('express');
-const cors = require('cors');
-const pool = require('./db');
-const axios = require('axios'); // เพิ่มบรรทัดนี้
+import express from "express";
+import bodyParser from "body-parser";
+import cors from "cors";
+import pool from "./db";
+import axios from "axios";
 
 const app = express();
-app.use(express.json());
+app.use(bodyParser.json());
 app.use(cors());
 
-// บันทึกข้อมูลโครงการ
-app.post('/api/projects', async (req, res) => {
+// บันทึกข้อมูลโครงการ (ใช้ /api/projects แทน /api/projectdb)
+app.post("/api/projects", async (req, res) => {
   try {
     const {
-      filename, budgetYear, projectName, leaderName, leaderPosition, department, phone, email,
-      strategy, projectCode, lawYear, internalUnits, externalUnits,
-      internalUnitCount, externalUnitCount, goal, targetArea,
-      indicatorQuant, indicatorQual, projectStatus, importance,
-      objectives, outputs, outcomes
+      filename,
+      budgetYear,
+      projectName,
+      leaderName,
+      leaderPosition,
+      department,
+      phone,
+      email,
+      strategy,
+      projectCode,
+      lawYear,
+      internalUnits,
+      externalUnits,
+      internalUnitCount,
+      externalUnitCount,
+      goal,
+      targetArea,
+      indicatorQuant,
+      indicatorQual,
+      projectStatus,
+      importance,
+      objectives,
+      outputs,
+      outcomes,
     } = req.body;
 
     const [result] = await pool.execute(
@@ -52,33 +72,51 @@ app.post('/api/projects', async (req, res) => {
         outcomes=VALUES(outcomes)
       `,
       [
-        filename, budgetYear, projectName, leaderName, leaderPosition, department, phone, email,
-        strategy, projectCode, lawYear,
-        JSON.stringify(internalUnits), JSON.stringify(externalUnits),
-        internalUnitCount, externalUnitCount, goal, targetArea,
-        indicatorQuant, indicatorQual, JSON.stringify(projectStatus), importance,
-        JSON.stringify(objectives), JSON.stringify(outputs), JSON.stringify(outcomes)
+        filename,
+        budgetYear,
+        projectName,
+        leaderName,
+        leaderPosition,
+        department,
+        phone,
+        email,
+        strategy,
+        projectCode,
+        lawYear,
+        JSON.stringify(internalUnits),
+        JSON.stringify(externalUnits),
+        internalUnitCount,
+        externalUnitCount,
+        goal,
+        targetArea,
+        indicatorQuant,
+        indicatorQual,
+        JSON.stringify(projectStatus),
+        importance,
+        JSON.stringify(objectives),
+        JSON.stringify(outputs),
+        JSON.stringify(outcomes),
       ]
     );
     res.json({ success: true, id: result.insertId });
   } catch (err) {
-    console.error(err); // เพิ่มบรรทัดนี้
+    console.error(err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.get('/api/projects', async (req, res) => {
+app.get("/api/projects", async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT * FROM projects ORDER BY created_at DESC');
+    const [rows] = await pool.query(
+      "SELECT * FROM projects ORDER BY created_at DESC"
+    );
     res.json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// เพิ่ม endpoint อื่นๆ เช่น GET /api/projects ได้ตามต้องการ
-
-app.listen(3000, () => {
-  console.log('Server running on http://localhost:3000');
+app.listen(5000, () => {
+  console.log("Server running on http://localhost:5000");
 });
 
